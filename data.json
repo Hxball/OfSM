@@ -1,0 +1,607 @@
+{
+  "note": "Catálogo inicial de demostración. No representa plantillas oficiales completas ni actualizadas. Añadir datos reales verificados y licencias antes de publicar.",
+  "leagues": [
+    {
+      "id": "laliga",
+      "name": "España · LaLiga",
+      "clubs": [
+        {
+          "id": "real-madrid",
+          "name": "Real Madrid",
+          "budget": 120000000
+        },
+        {
+          "id": "barcelona",
+          "name": "FC Barcelona",
+          "budget": 100000000
+        },
+        {
+          "id": "atletico",
+          "name": "Atlético de Madrid",
+          "budget": 80000000
+        },
+        {
+          "id": "athletic",
+          "name": "Athletic Club",
+          "budget": 45000000
+        },
+        {
+          "id": "real-sociedad",
+          "name": "Real Sociedad",
+          "budget": 45000000
+        },
+        {
+          "id": "villarreal",
+          "name": "Villarreal CF",
+          "budget": 45000000
+        },
+        {
+          "id": "betis",
+          "name": "Real Betis",
+          "budget": 40000000
+        },
+        {
+          "id": "sevilla",
+          "name": "Sevilla FC",
+          "budget": 35000000
+        },
+        {
+          "id": "valencia",
+          "name": "Valencia CF",
+          "budget": 30000000
+        },
+        {
+          "id": "girona",
+          "name": "Girona FC",
+          "budget": 30000000
+        },
+        {
+          "id": "osasuna",
+          "name": "CA Osasuna",
+          "budget": 25000000
+        },
+        {
+          "id": "getafe",
+          "name": "Getafe CF",
+          "budget": 22000000
+        },
+        {
+          "id": "celta",
+          "name": "RC Celta",
+          "budget": 22000000
+        },
+        {
+          "id": "mallorca",
+          "name": "RCD Mallorca",
+          "budget": 20000000
+        },
+        {
+          "id": "rayo",
+          "name": "Rayo Vallecano",
+          "budget": 18000000
+        },
+        {
+          "id": "alaves",
+          "name": "Deportivo Alavés",
+          "budget": 18000000
+        },
+        {
+          "id": "espanyol",
+          "name": "RCD Espanyol",
+          "budget": 18000000
+        },
+        {
+          "id": "levante",
+          "name": "Levante UD",
+          "budget": 16000000
+        },
+        {
+          "id": "elche",
+          "name": "Elche CF",
+          "budget": 15000000
+        },
+        {
+          "id": "oviedo",
+          "name": "Real Oviedo",
+          "budget": 15000000
+        }
+      ]
+    },
+    {
+      "id": "premier",
+      "name": "Inglaterra · Premier League",
+      "clubs": [
+        {
+          "id": "arsenal",
+          "name": "Arsenal",
+          "budget": 100000000
+        },
+        {
+          "id": "man-city",
+          "name": "Manchester City",
+          "budget": 120000000
+        },
+        {
+          "id": "liverpool",
+          "name": "Liverpool",
+          "budget": 100000000
+        },
+        {
+          "id": "man-utd",
+          "name": "Manchester United",
+          "budget": 80000000
+        },
+        {
+          "id": "chelsea",
+          "name": "Chelsea",
+          "budget": 85000000
+        },
+        {
+          "id": "tottenham",
+          "name": "Tottenham Hotspur",
+          "budget": 65000000
+        },
+        {
+          "id": "newcastle",
+          "name": "Newcastle United",
+          "budget": 60000000
+        },
+        {
+          "id": "aston-villa",
+          "name": "Aston Villa",
+          "budget": 55000000
+        },
+        {
+          "id": "brighton",
+          "name": "Brighton",
+          "budget": 45000000
+        },
+        {
+          "id": "west-ham",
+          "name": "West Ham",
+          "budget": 40000000
+        },
+        {
+          "id": "everton",
+          "name": "Everton",
+          "budget": 30000000
+        },
+        {
+          "id": "fulham",
+          "name": "Fulham",
+          "budget": 30000000
+        },
+        {
+          "id": "brentford",
+          "name": "Brentford",
+          "budget": 28000000
+        },
+        {
+          "id": "crystal-palace",
+          "name": "Crystal Palace",
+          "budget": 28000000
+        },
+        {
+          "id": "wolves",
+          "name": "Wolverhampton",
+          "budget": 25000000
+        },
+        {
+          "id": "bournemouth",
+          "name": "Bournemouth",
+          "budget": 25000000
+        },
+        {
+          "id": "nottingham",
+          "name": "Nottingham Forest",
+          "budget": 25000000
+        },
+        {
+          "id": "sunderland",
+          "name": "Sunderland",
+          "budget": 20000000
+        },
+        {
+          "id": "leeds",
+          "name": "Leeds United",
+          "budget": 20000000
+        },
+        {
+          "id": "burnley",
+          "name": "Burnley",
+          "budget": 18000000
+        }
+      ]
+    },
+    {
+      "id": "bundesliga",
+      "name": "Alemania · Bundesliga",
+      "clubs": [
+        {
+          "id": "bayern",
+          "name": "Bayern Múnich",
+          "budget": 100000000
+        },
+        {
+          "id": "dortmund",
+          "name": "Borussia Dortmund",
+          "budget": 70000000
+        },
+        {
+          "id": "leverkusen",
+          "name": "Bayer Leverkusen",
+          "budget": 65000000
+        },
+        {
+          "id": "leipzig",
+          "name": "RB Leipzig",
+          "budget": 65000000
+        },
+        {
+          "id": "frankfurt",
+          "name": "Eintracht Frankfurt",
+          "budget": 45000000
+        },
+        {
+          "id": "stuttgart",
+          "name": "VfB Stuttgart",
+          "budget": 40000000
+        },
+        {
+          "id": "freiburg",
+          "name": "SC Freiburg",
+          "budget": 30000000
+        },
+        {
+          "id": "hoffenheim",
+          "name": "Hoffenheim",
+          "budget": 30000000
+        },
+        {
+          "id": "wolfsburg",
+          "name": "Wolfsburgo",
+          "budget": 30000000
+        },
+        {
+          "id": "mainz",
+          "name": "Mainz 05",
+          "budget": 25000000
+        },
+        {
+          "id": "gladbach",
+          "name": "Borussia Mönchengladbach",
+          "budget": 25000000
+        },
+        {
+          "id": "union",
+          "name": "Union Berlin",
+          "budget": 25000000
+        },
+        {
+          "id": "augsburg",
+          "name": "Augsburgo",
+          "budget": 22000000
+        },
+        {
+          "id": "werder",
+          "name": "Werder Bremen",
+          "budget": 22000000
+        },
+        {
+          "id": "koln",
+          "name": "FC Köln",
+          "budget": 20000000
+        },
+        {
+          "id": "hamburg",
+          "name": "Hamburgo",
+          "budget": 20000000
+        },
+        {
+          "id": "heidenheim",
+          "name": "Heidenheim",
+          "budget": 18000000
+        },
+        {
+          "id": "stpauli",
+          "name": "St. Pauli",
+          "budget": 18000000
+        }
+      ]
+    },
+    {
+      "id": "seriea",
+      "name": "Italia · Serie A",
+      "clubs": [
+        {
+          "id": "inter",
+          "name": "Inter",
+          "budget": 85000000
+        },
+        {
+          "id": "milan",
+          "name": "AC Milan",
+          "budget": 75000000
+        },
+        {
+          "id": "juventus",
+          "name": "Juventus",
+          "budget": 80000000
+        },
+        {
+          "id": "napoli",
+          "name": "Napoli",
+          "budget": 70000000
+        },
+        {
+          "id": "roma",
+          "name": "AS Roma",
+          "budget": 60000000
+        },
+        {
+          "id": "lazio",
+          "name": "Lazio",
+          "budget": 50000000
+        },
+        {
+          "id": "atalanta",
+          "name": "Atalanta",
+          "budget": 50000000
+        },
+        {
+          "id": "fiorentina",
+          "name": "Fiorentina",
+          "budget": 40000000
+        },
+        {
+          "id": "bologna",
+          "name": "Bologna",
+          "budget": 35000000
+        },
+        {
+          "id": "torino",
+          "name": "Torino",
+          "budget": 28000000
+        },
+        {
+          "id": "udinese",
+          "name": "Udinese",
+          "budget": 25000000
+        },
+        {
+          "id": "genoa",
+          "name": "Genoa",
+          "budget": 25000000
+        },
+        {
+          "id": "cagliari",
+          "name": "Cagliari",
+          "budget": 22000000
+        },
+        {
+          "id": "lecce",
+          "name": "Lecce",
+          "budget": 20000000
+        },
+        {
+          "id": "parma",
+          "name": "Parma",
+          "budget": 22000000
+        },
+        {
+          "id": "como",
+          "name": "Como",
+          "budget": 25000000
+        },
+        {
+          "id": "sassuolo",
+          "name": "Sassuolo",
+          "budget": 20000000
+        },
+        {
+          "id": "verona",
+          "name": "Hellas Verona",
+          "budget": 18000000
+        },
+        {
+          "id": "cremonese",
+          "name": "Cremonese",
+          "budget": 17000000
+        },
+        {
+          "id": "pisa",
+          "name": "Pisa",
+          "budget": 16000000
+        }
+      ]
+    },
+    {
+      "id": "ligue1",
+      "name": "Francia · Ligue 1",
+      "clubs": [
+        {
+          "id": "psg",
+          "name": "Paris Saint-Germain",
+          "budget": 110000000
+        },
+        {
+          "id": "marseille",
+          "name": "Olympique de Marseille",
+          "budget": 65000000
+        },
+        {
+          "id": "monaco",
+          "name": "AS Monaco",
+          "budget": 60000000
+        },
+        {
+          "id": "lyon",
+          "name": "Olympique Lyonnais",
+          "budget": 55000000
+        },
+        {
+          "id": "lille",
+          "name": "LOSC Lille",
+          "budget": 50000000
+        },
+        {
+          "id": "nice",
+          "name": "OGC Nice",
+          "budget": 40000000
+        },
+        {
+          "id": "lens",
+          "name": "RC Lens",
+          "budget": 35000000
+        },
+        {
+          "id": "rennes",
+          "name": "Stade Rennais",
+          "budget": 35000000
+        },
+        {
+          "id": "strasbourg",
+          "name": "RC Strasbourg",
+          "budget": 30000000
+        },
+        {
+          "id": "toulouse",
+          "name": "Toulouse FC",
+          "budget": 25000000
+        },
+        {
+          "id": "nantes",
+          "name": "FC Nantes",
+          "budget": 22000000
+        },
+        {
+          "id": "montpellier",
+          "name": "Montpellier",
+          "budget": 20000000
+        },
+        {
+          "id": "reims",
+          "name": "Stade de Reims",
+          "budget": 20000000
+        },
+        {
+          "id": "auxerre",
+          "name": "AJ Auxerre",
+          "budget": 18000000
+        },
+        {
+          "id": "angers",
+          "name": "Angers SCO",
+          "budget": 18000000
+        },
+        {
+          "id": "le-havre",
+          "name": "Le Havre",
+          "budget": 17000000
+        },
+        {
+          "id": "lorient",
+          "name": "FC Lorient",
+          "budget": 17000000
+        },
+        {
+          "id": "metz",
+          "name": "FC Metz",
+          "budget": 16000000
+        }
+      ]
+    }
+  ],
+  "samplePlayers": [
+    {
+      "name": "Portero de prueba",
+      "position": "POR",
+      "rating": 72,
+      "age": 26
+    },
+    {
+      "name": "Lateral derecho de prueba",
+      "position": "DF",
+      "rating": 70,
+      "age": 24
+    },
+    {
+      "name": "Central de prueba 1",
+      "position": "DF",
+      "rating": 73,
+      "age": 27
+    },
+    {
+      "name": "Central de prueba 2",
+      "position": "DF",
+      "rating": 71,
+      "age": 25
+    },
+    {
+      "name": "Lateral izquierdo de prueba",
+      "position": "DF",
+      "rating": 69,
+      "age": 23
+    },
+    {
+      "name": "Centrocampista defensivo de prueba",
+      "position": "MC",
+      "rating": 72,
+      "age": 26
+    },
+    {
+      "name": "Centrocampista de prueba 1",
+      "position": "MC",
+      "rating": 75,
+      "age": 24
+    },
+    {
+      "name": "Centrocampista de prueba 2",
+      "position": "MC",
+      "rating": 73,
+      "age": 28
+    },
+    {
+      "name": "Extremo derecho de prueba",
+      "position": "DC",
+      "rating": 76,
+      "age": 22
+    },
+    {
+      "name": "Delantero de prueba",
+      "position": "DC",
+      "rating": 78,
+      "age": 25
+    },
+    {
+      "name": "Extremo izquierdo de prueba",
+      "position": "DC",
+      "rating": 74,
+      "age": 23
+    },
+    {
+      "name": "Suplente portero",
+      "position": "POR",
+      "rating": 65,
+      "age": 21
+    },
+    {
+      "name": "Suplente defensa",
+      "position": "DF",
+      "rating": 66,
+      "age": 22
+    },
+    {
+      "name": "Suplente medio",
+      "position": "MC",
+      "rating": 67,
+      "age": 21
+    },
+    {
+      "name": "Suplente delantero",
+      "position": "DC",
+      "rating": 68,
+      "age": 20
+    }
+  ]
+}
