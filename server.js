@@ -1,4 +1,3 @@
-
 const express = require('express');
 const http = require('http');
 const WebSocket = require('ws');
@@ -12,614 +11,1153 @@ const wss = new WebSocket.Server({ server, path: '/ws' });
 
 const PORT = process.env.PORT || 10000;
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
-const DB_FILE = path.join(DATA_DIR, 'games.json');
+const DB_FILE = path.join(DATA_DIR, 'shared-leagues.json');
 const CATALOG_FILE = path.join(__dirname, 'data.json');
 
-const HOUR = 60 * 60 * 1000;
+const ROUND_MS = 60 * 60 * 1000;
+const SCOUT_MS = 30 * 60 * 1000;
+const MAX_TEAMS = 20;
 
-let catalog = JSON.parse(fs.readFileSync(CATALOG_FILE, 'utf8'));
-let games = {};
+const catalog = JSON.parse(fs.readFileSync(CATALOG_FILE, 'utf8'));
+let leagues = {};
 
-function persist() {
-    fs.mkdirSync(DATA_DIR, { recursive: true });
-    fs.writeFileSync(DB_FILE, JSON.stringify(games, null, 2));
-}
-
-function load() {
-    try {
-        games = JSON.parse(fs.readFileSync(DB_FILE, 'utf8'));
-    } catch {
-        games = {};
-    }
+function id() {
+  return crypto.randomUUID();
 }
 
 function pick(array) {
-    return array[Math.floor(Math.random() * array.length)];
+  return array[Math.floor(Math.random() * array.length)];
 }
 
 function clamp(number, min, max) {
-    return Math.max(min, Math.min(max, number));
+  return Math.max(min, Math.min(max, number));
 }
 
-function makePlayer(player, clubId) {
-    return {
-        ...player,
-        id: crypto.randomUUID(),
-        clubId,
-        lastStats: null,
-        training: 0
-    };
+function money(number) {
+  return Math.max(0, Math.round(number));
 }
 
-function createSquad(clubId) {
-    return catalog.samplePlayers.map(player =>
-        makePlayer(player, clubId)
+function persist() {
+  fs.mkdirSync(DATA_DIR, { recursive: true });
+
+  const temporaryFile = DB_FILE + '.tmp';
+
+  fs.writeFileSync(
+    temporaryFile,
+    JSON.stringify(leagues)
+  );
+
+  fs.renameSync(temporaryFile, DB_FILE);
+}
+
+function load() {
+  try {
+    leagues = JSON.parse(
+      fs.readFileSync(DB_FILE, 'utf8')
     );
+  } catch {
+    leagues = {};
+  }
 }
 
-function makeTeam(name, isBot = true, clubInfo = null) {
-    const id = crypto.randomUUID();
+function sampleRoster(clubId, clubName) {
+  const source = Array.isArray(catalog.samplePlayers)
+    ? catalog.samplePlayers
+    : [];
+
+  const fallback = [
+    ['Portero', 'POR', 70],
+    ['Defensa derecho', 'DF', 68],
+    ['Central', 'DF', 72],
+    ['Central', 'DF', 71],
+    ['Lateral izquierdo', 'DF', 69],
+    ['Mediocentro', 'MC', 72],
+    ['Mediocentro', 'MC', 70],
+    ['Interior', 'MC', 73],
+    ['Extremo derecho', 'ED', 74],
+    ['Delantero', 'DC', 76],
+    ['Extremo izquierdo', 'EI', 73],
+    ['Portero suplente', 'POR', 64],
+    ['Defensa suplente', 'DF', 65],
+    ['Centrocampista suplente', 'MC', 66],
+    ['Delantero suplente', 'DC', 67]
+  ].map(([name, position, rating]) => ({
+    name,
+    position,
+    rating
+  }));
+
+  const base = source.length >= 11
+    ? source
+    : fallback;
+
+  return base.slice(0, 15).map((player, index) => {
+    const rating = Number(player.rating) || 65;
 
     return {
-        id,
-        name,
-        isBot,
-        points: 0,
-        played: 0,
-        wins: 0,
-        draws: 0,
-        losses: 0,
-        goalsFor: 0,
-        goalsAgainst: 0,
-        goalDiff: 0,
-        money: clubInfo?.budget || 30000000,
-        stadiumLevel: 1,
-        capacity: 8000,
-        players: createSquad(id),
-        formation: '4-3-3',
-        mentality: 'balanced',
-        pressing: 'medium'
+      id: id(),
+      name: player.name || `${clubName} ${index + 1}`,
+      position: player.position || 'MC',
+      rating: clamp(rating, 45, 95),
+      age: Number(player.age) || 20 + Math.floor(Math.random() * 13),
+      value: Math.max(
+        150000,
+        Math.round(rating ** 3 * 85)
+      ),
+      salary: Math.max(1000, Math.round(rating * 450)),
+      energy: 100,
+      form: 0,
+      lastStats: null,
+      listed: false
     };
+  });
 }
 
-function generateSchedule(teams) {
-    const arr = teams.map(team => team.id);
+function makeTeam(club, index) {
+  const clubId = club.id || `extra-${index + 1}`;
+  const teamId = id();
 
-    if (arr.length % 2) arr.push(null);
+  const team = {
+    id: teamId,
+    clubId,
+    name: club.name,
 
-    const n = arr.length;
-    const rounds = n - 1;
-    const half = n / 2;
+    ownerId: null,
+    managerName: null,
+    isBot: true,
 
-    const fixtures = [];
-    let rotation = arr.slice();
+    points: 0,
+    played: 0,
+    wins: 0,
+    draws: 0,
+    losses: 0,
 
-    for (let r = 0; r < rounds; r++) {
-        for (let i = 0; i < half; i++) {
-            const a = rotation[i];
-            const b = rotation[n - 1 - i];
+    goalsFor: 0,
+    goalsAgainst: 0,
+    goalDiff: 0,
 
-            if (!a || !b) continue;
+    money: Number(club.budget) || 25000000,
 
-            fixtures.push({
-                round: r + 1,
-                homeId: r % 2 ? b : a,
-                awayId: r % 2 ? a : b,
-                played: false
-            });
-        }
+    stadiumLevel: 1,
+    capacity: 8000,
+    ticketPrice: 18,
 
-        const fixed = rotation[0];
-        const rest = rotation.slice(1);
+    formation: '4-3-3',
+    mentality: 'balanced',
+    pressing: 'medium',
 
-        rest.unshift(rest.pop());
-        rotation = [fixed, ...rest];
-    }
+    lineup: [],
+    players: sampleRoster(teamId, club.name)
+  };
 
-    const firstHalf = fixtures.slice();
+  team.lineup = team.players
+    .slice(0, 11)
+    .map(player => player.id);
 
-    firstHalf.forEach(fixture => {
-        fixtures.push({
-            round: fixture.round + rounds,
-            homeId: fixture.awayId,
-            awayId: fixture.homeId,
-            played: false
+  return team;
+}
+
+function makeSchedule(teams) {
+  let rotation = teams.map(team => team.id);
+
+  if (rotation.length % 2) {
+    rotation.push(null);
+  }
+
+  const n = rotation.length;
+  const rounds = n - 1;
+  const half = n / 2;
+
+  const firstHalf = [];
+
+  for (let round = 0; round < rounds; round++) {
+    for (let i = 0; i < half; i++) {
+      const a = rotation[i];
+      const b = rotation[n - 1 - i];
+
+      if (a && b) {
+        firstHalf.push({
+          round: round + 1,
+          homeId: round % 2 ? b : a,
+          awayId: round % 2 ? a : b,
+          played: false
         });
-    });
-
-    return fixtures;
-}
-
-function makeGame(username, leagueId) {
-    const league = catalog.leagues.find(
-        item => item.id === leagueId
-    );
-
-    if (!league) throw Error('Competición no encontrada');
-
-    const clubs = [...league.clubs];
-    const chosen = pick(clubs);
-
-    const user = makeTeam(chosen.name, false, chosen);
-
-    const teams = [user];
-    const others = clubs.filter(club => club.id !== chosen.id);
-
-    while (teams.length < 20) {
-        const club = others.length
-            ? others.shift()
-            : {
-                name: `Club Bot ${teams.length + 1}`,
-                budget: 20000000
-            };
-
-        teams.push(makeTeam(club.name, true, club));
+      }
     }
 
-    const gameId = crypto.randomUUID();
-    const now = Date.now();
+    const fixed = rotation[0];
+    const rest = rotation.slice(1);
 
-    const game = {
-        gameId,
-        username,
-        leagueId,
-        leagueName: league.name,
-        userClubId: user.id,
-        teams,
-        fixtures: generateSchedule(teams),
-        round: 1,
-        nextKickoff: now + HOUR,
-        createdAt: now,
-        lastMatch: null,
-        scout: null
-    };
+    rest.unshift(rest.pop());
+    rotation = [fixed, ...rest];
+  }
 
-    games[gameId] = game;
-    persist();
+  const secondHalf = firstHalf.map(fixture => ({
+    round: fixture.round + rounds,
+    homeId: fixture.awayId,
+    awayId: fixture.homeId,
+    played: false
+  }));
 
-    return publicState(game);
+  return [...firstHalf, ...secondHalf];
 }
 
-function publicState(game) {
-    const userClub = game.teams.find(
-        team => team.id === game.userClubId
+function ensureLeague(leagueId) {
+  if (leagues[leagueId]) {
+    return leagues[leagueId];
+  }
+
+  const source = catalog.leagues.find(
+    league => league.id === leagueId
+  );
+
+  if (!source) {
+    throw new Error('Competición no encontrada');
+  }
+
+  const clubs = [...source.clubs];
+
+  while (clubs.length < MAX_TEAMS) {
+    clubs.push({
+      id: `extra-${clubs.length + 1}`,
+      name: `Club invitado ${clubs.length + 1}`,
+      budget: 18000000
+    });
+  }
+
+  const teams = clubs
+    .slice(0, MAX_TEAMS)
+    .map(makeTeam);
+
+  const now = Date.now();
+
+  leagues[leagueId] = {
+    id: leagueId,
+    name: source.name,
+
+    teams,
+    fixtures: makeSchedule(teams),
+
+    round: 1,
+    nextKickoff: now + ROUND_MS,
+
+    lastResults: [],
+    market: [],
+    transactions: [],
+    scoutJobs: {},
+
+    createdAt: now,
+    season: 1,
+    finished: false
+  };
+
+  persist();
+
+  return leagues[leagueId];
+}
+
+function publicLeague(league, managerId) {
+  const mine = league.teams.find(
+    team => team.ownerId === managerId
+  ) || null;
+
+  const table = [...league.teams].sort((a, b) =>
+    b.points - a.points ||
+    b.goalDiff - a.goalDiff ||
+    b.goalsFor - a.goalsFor
+  );
+
+  const teams = table.map(team => ({
+    id: team.id,
+    name: team.name,
+
+    ownerId: team.ownerId,
+    managerName: team.managerName,
+    isBot: team.isBot,
+
+    points: team.points,
+    played: team.played,
+    wins: team.wins,
+    draws: team.draws,
+    losses: team.losses,
+
+    goalsFor: team.goalsFor,
+    goalsAgainst: team.goalsAgainst,
+    goalDiff: team.goalDiff
+  }));
+
+  const fixtures = league.fixtures.map(fixture => ({
+    ...fixture,
+    homeName: league.teams.find(
+      team => team.id === fixture.homeId
+    )?.name,
+    awayName: league.teams.find(
+      team => team.id === fixture.awayId
+    )?.name
+  }));
+
+  const safeTeam = team => team
+    ? {
+        ...team,
+        players: team.players.map(player => ({ ...player }))
+      }
+    : null;
+
+  return {
+    leagueId: league.id,
+    leagueName: league.name,
+
+    round: league.round,
+    nextKickoff: league.nextKickoff,
+    finished: league.finished,
+
+    teams,
+    fixtures,
+
+    userClub: safeTeam(mine),
+
+    lastResults: league.lastResults.slice(-10),
+
+    market: league.market.filter(
+      listing => !listing.sold
+    ),
+
+    transactions: league.transactions.slice(-12),
+
+    scout: mine
+      ? league.scoutJobs[managerId] || null
+      : null
+  };
+}
+
+function getLeague(leagueId) {
+  const league = leagues[leagueId];
+
+  if (!league) {
+    throw new Error('Liga no inicializada');
+  }
+
+  return league;
+}
+
+function getOwnedTeam(league, managerId) {
+  const team = league.teams.find(
+    item => item.ownerId === managerId
+  );
+
+  if (!team) {
+    throw new Error(
+      'No tienes un club en esta competición'
     );
+  }
 
-    const teams = game.teams.map(team => ({
-        id: team.id,
-        name: team.name,
-        points: team.points,
-        played: team.played,
-        goalDiff: team.goalDiff
-    }));
-
-    const fixtures = game.fixtures.map(fixture => ({
-        ...fixture,
-        homeName: game.teams.find(
-            team => team.id === fixture.homeId
-        )?.name,
-        awayName: game.teams.find(
-            team => team.id === fixture.awayId
-        )?.name
-    }));
-
-    return {
-        gameId: game.gameId,
-        username: game.username,
-        leagueName: game.leagueName,
-        round: game.round,
-        nextKickoff: game.nextKickoff,
-        teams,
-        fixtures,
-        userClub,
-        lastMatch: game.lastMatch,
-        scout: game.scout
-    };
+  return team;
 }
 
-function randomStats(player, minutes) {
-    const position = player.position;
-    const rating = player.rating;
+function broadcast(leagueId, payload) {
+  const data = JSON.stringify(payload);
+
+  for (const client of wss.clients) {
+    if (
+      client.readyState === WebSocket.OPEN &&
+      client.leagueId === leagueId
+    ) {
+      client.send(data);
+    }
+  }
+}
+
+function broadcastState(league) {
+  for (const client of wss.clients) {
+    if (
+      client.readyState === WebSocket.OPEN &&
+      client.leagueId === league.id
+    ) {
+      client.send(JSON.stringify({
+        type: 'state',
+        state: publicLeague(league, client.managerId)
+      }));
+    }
+  }
+}
+
+function rosterStrength(team) {
+  const eleven = team.lineup
+    .map(playerId =>
+      team.players.find(player => player.id === playerId)
+    )
+    .filter(Boolean);
+
+  const chosen = eleven.length >= 7
+    ? eleven
+    : team.players.slice(0, 11);
+
+  const energy = chosen.reduce(
+    (sum, player) => sum + player.energy,
+    0
+  ) / Math.max(1, chosen.length);
+
+  const average = chosen.reduce(
+    (sum, player) => sum + player.rating,
+    0
+  ) / Math.max(1, chosen.length);
+
+  return average * (0.82 + energy / 550);
+}
+
+function matchStats(team, opponent, goals) {
+  const players = team.players;
+
+  const attackers = players.filter(player =>
+    ['DC', 'ED', 'EI', 'MC'].includes(player.position)
+  );
+
+  const goalSlots = Array.from(
+    { length: goals },
+    () => pick(attackers.length ? attackers : players)
+  );
+
+  return players.map(player => {
+    const starter = team.lineup.includes(player.id);
+
+    const minutes = starter
+      ? Math.floor(70 + Math.random() * 21)
+      : Math.floor(Math.random() * 25);
 
     const attempted = Math.floor(
-        12 + Math.random() * 40 + (position === 'MC' ? 15 : 0)
+      (starter ? 15 : 3) + Math.random() * 28
     );
 
     const completed = Math.floor(
-        attempted * (0.68 + Math.random() * 0.27)
+      attempted * (0.68 + Math.random() * 0.27)
     );
 
-    const shots = position === 'DC'
-        ? Math.floor(Math.random() * 5)
-        : Math.floor(Math.random() * 2);
+    const shots = ['DC', 'ED', 'EI'].includes(player.position)
+      ? Math.floor(Math.random() * 4)
+      : Math.floor(Math.random() * 2);
 
-    const goals = shots > 0 && Math.random() < (0.08 + rating / 150)
-        ? 1
-        : 0;
+    const scored = goalSlots.filter(
+      item => item && item.id === player.id
+    ).length;
 
-    const yellow = Math.random() < 0.08 ? 1 : 0;
-    const red = Math.random() < 0.008 ? 1 : 0;
+    const stats = {
+      minutes,
 
-    const dribbles = Math.floor(Math.random() * 5);
-    const fouls = Math.floor(Math.random() * 3);
+      passesAttempted: attempted,
+      passesCompleted: completed,
 
-    const interceptions = position === 'DF' || position === 'MC'
-        ? Math.floor(Math.random() * 5)
-        : Math.floor(Math.random() * 2);
-
-    const score = clamp(
-        6 +
-        (completed / Math.max(1, attempted) - 0.75) * 3 +
-        goals * 1.5 +
-        interceptions * 0.15 -
-        yellow * 0.7 -
-        red * 2 +
-        (Math.random() - 0.5) * 1.3,
-        3,
-        10
-    );
-
-    return {
-        minutes,
-        passesAttempted: attempted,
-        passesCompleted: completed,
+      shots,
+      shotsOnTarget: Math.min(
         shots,
-        shotsOnTarget: Math.min(
-            shots,
-            Math.floor(Math.random() * (shots + 1))
-        ),
-        goals,
-        assists: Math.random() < 0.08 ? 1 : 0,
-        yellowCards: yellow,
-        redCards: red,
-        fouls,
-        dribblesAttempted: dribbles + Math.floor(Math.random() * 3),
-        dribblesCompleted: dribbles,
-        interceptions,
-        tackles: Math.floor(Math.random() * 5),
-        clearances: position === 'DF'
-            ? Math.floor(Math.random() * 7)
-            : 0,
-        involvements: Math.floor(15 + Math.random() * 35),
-        score,
-        heatmap: Array.from({ length: 12 }, () => ({
-            x: Math.round(Math.random() * 100),
-            y: Math.round(Math.random() * 100)
-        }))
+        Math.floor(Math.random() * (shots + 1))
+      ),
+
+      goals: scored,
+      assists: Math.random() < 0.1 ? 1 : 0,
+
+      yellowCards: Math.random() < 0.09 ? 1 : 0,
+      redCards: Math.random() < 0.006 ? 1 : 0,
+
+      fouls: Math.floor(Math.random() * 3),
+
+      dribblesAttempted: Math.floor(Math.random() * 6),
+      dribblesCompleted: Math.floor(Math.random() * 4),
+
+      interceptions: Math.floor(Math.random() * 5),
+      tackles: Math.floor(Math.random() * 5),
+
+      clearances: player.position === 'DF'
+        ? Math.floor(Math.random() * 7)
+        : 0,
+
+      involvements: Math.floor(12 + Math.random() * 35)
     };
-}
 
-function simulateFixture(game, fixture) {
-    const home = game.teams.find(
-        team => team.id === fixture.homeId
+    stats.score = clamp(
+      6 +
+      (stats.passesCompleted / Math.max(1, stats.passesAttempted) - 0.75) * 3 +
+      scored * 1.4 +
+      stats.interceptions * 0.12 -
+      stats.yellowCards * 0.5 +
+      (Math.random() - 0.5),
+      3,
+      10
     );
 
-    const away = game.teams.find(
-        team => team.id === fixture.awayId
+    player.lastStats = stats;
+
+    player.energy = clamp(
+      player.energy - (starter ? 12 : 5),
+      35,
+      100
     );
 
-    const strength = team =>
-        team.players.reduce((sum, player) => sum + player.rating, 0) /
-        Math.max(1, team.players.length);
-
-    const tactic = team =>
-        team.mentality === 'attack'
-            ? 1.12
-            : team.mentality === 'defense'
-                ? 0.91
-                : 1;
-
-    const homePower = strength(home) * tactic(home) * 1.04;
-    const awayPower = strength(away) * tactic(away);
-
-    const homeGoals = clamp(
-        Math.round(Math.random() * 2 + (homePower - awayPower) / 12),
-        0,
-        5
+    player.form = clamp(
+      (player.form || 0) +
+      (stats.score >= 7 ? 1 : stats.score < 5 ? -1 : 0),
+      -5,
+      5
     );
 
-    const awayGoals = clamp(
-        Math.round(Math.random() * 2 + (awayPower - homePower) / 13),
-        0,
-        5
-    );
-
-    const events = [];
-
-    for (let i = 0; i < homeGoals; i++) {
-        events.push({
-            minute: pick([7, 18, 29, 42, 55, 67, 78, 89]),
-            text: `⚽ Gol de ${home.name}`
-        });
-    }
-
-    for (let i = 0; i < awayGoals; i++) {
-        events.push({
-            minute: pick([11, 23, 36, 49, 61, 73, 84, 90]),
-            text: `⚽ Gol de ${away.name}`
-        });
-    }
-
-    events.sort((a, b) => a.minute - b.minute);
-
-    for (const team of [home, away]) {
-        const gf = team === home ? homeGoals : awayGoals;
-        const ga = team === home ? awayGoals : homeGoals;
-
-        team.played++;
-        team.goalsFor += gf;
-        team.goalsAgainst += ga;
-        team.goalDiff = team.goalsFor - team.goalsAgainst;
-
-        if (homeGoals === awayGoals) {
-            team.points++;
-            team.draws++;
-        } else if (
-            (team === home && homeGoals > awayGoals) ||
-            (team === away && awayGoals > homeGoals)
-        ) {
-            team.points += 3;
-            team.wins++;
-        } else {
-            team.losses++;
-        }
-
-        team.players.forEach(player => {
-            const minutes = Math.random() < 0.12
-                ? Math.floor(15 + Math.random() * 35)
-                : 90;
-
-            player.lastStats = randomStats(player, minutes);
-        });
-    }
-
-    let income = 0;
-
-    if (
-        home.id === game.userClubId ||
-        away.id === game.userClubId
-    ) {
-        const club = home.id === game.userClubId ? home : away;
-
-        income = Math.round(
-            club.capacity * (8 + Math.random() * 5)
-        );
-
-        club.money += income;
-    }
-
-    fixture.played = true;
-    fixture.homeGoals = homeGoals;
-    fixture.awayGoals = awayGoals;
-    fixture.events = events;
-
-    if (
-        home.id === game.userClubId ||
-        away.id === game.userClubId
-    ) {
-        game.lastMatch = {
-            round: fixture.round,
-            homeName: home.name,
-            awayName: away.name,
-            homeGoals,
-            awayGoals,
-            events,
-            income,
-            homeStats: teamStats(home),
-            awayStats: teamStats(away)
-        };
-
-        broadcast(game.gameId, {
-            type: 'match-event',
-            event: {
-                minute: 0,
-                text: 'Comienza el partido'
-            }
-        });
-
-        events.forEach(event => {
-            broadcast(game.gameId, {
-                type: 'match-event',
-                event
-            });
-        });
-    }
-}
-
-function teamStats(team) {
     return {
-        players: team.players.map(player => ({
-            name: player.name,
-            position: player.position,
-            ...player.lastStats
-        }))
+      playerId: player.id,
+      name: player.name,
+      position: player.position,
+      ...stats
     };
+  });
 }
 
-function broadcast(gameId, message) {
-    const data = JSON.stringify(message);
+function simulateFixture(league, fixture) {
+  const home = league.teams.find(
+    team => team.id === fixture.homeId
+  );
 
-    wss.clients.forEach(client => {
-        if (
-            client.readyState === WebSocket.OPEN &&
-            client.gameId === gameId
-        ) {
-            client.send(data);
-        }
-    });
-}
+  const away = league.teams.find(
+    team => team.id === fixture.awayId
+  );
 
-function playRound(game) {
-    const round = game.round;
+  const homePower =
+    rosterStrength(home) *
+    (home.mentality === 'attack'
+      ? 1.08
+      : home.mentality === 'defense'
+        ? 0.96
+        : 1) *
+    1.045;
 
-    const matches = game.fixtures.filter(
-        fixture => fixture.round === round && !fixture.played
-    );
+  const awayPower =
+    rosterStrength(away) *
+    (away.mentality === 'attack'
+      ? 1.08
+      : away.mentality === 'defense'
+        ? 0.96
+        : 1);
 
-    matches.forEach(fixture => simulateFixture(game, fixture));
+  const homeGoals = clamp(
+    Math.round(Math.random() * 2 + (homePower - awayPower) / 13),
+    0,
+    5
+  );
 
-    game.round = round >= 38 ? 38 : round + 1;
-    game.nextKickoff = Date.now() + HOUR;
+  const awayGoals = clamp(
+    Math.round(Math.random() * 2 + (awayPower - homePower) / 14),
+    0,
+    5
+  );
 
-    persist();
+  for (const team of [home, away]) {
+    const goalsFor = team === home ? homeGoals : awayGoals;
+    const goalsAgainst = team === home ? awayGoals : homeGoals;
 
-    broadcast(game.gameId, {
-        type: 'state',
-        state: publicState(game)
-    });
-}
+    team.played++;
+    team.goalsFor += goalsFor;
+    team.goalsAgainst += goalsAgainst;
+    team.goalDiff = team.goalsFor - team.goalsAgainst;
 
-function findGame(id) {
-    const game = games[id];
-
-    if (!game) {
-        throw Error('Partida no encontrada');
+    if (goalsFor > goalsAgainst) {
+      team.points += 3;
+      team.wins++;
+    } else if (goalsFor === goalsAgainst) {
+      team.points++;
+      team.draws++;
+    } else {
+      team.losses++;
     }
+  }
 
-    return game;
+  const homeStats = matchStats(home, away, homeGoals);
+  const awayStats = matchStats(away, home, awayGoals);
+
+  const events = [];
+
+  for (let i = 0; i < homeGoals; i++) {
+    events.push({
+      minute: pick([8, 17, 26, 39, 51, 64, 76, 88]),
+      text: `Gol de ${home.name}`
+    });
+  }
+
+  for (let i = 0; i < awayGoals; i++) {
+    events.push({
+      minute: pick([12, 23, 34, 47, 59, 71, 83, 90]),
+      text: `Gol de ${away.name}`
+    });
+  }
+
+  events.sort((a, b) => a.minute - b.minute);
+
+  const income = Math.round(
+    home.capacity *
+    home.ticketPrice *
+    (0.35 + Math.random() * 0.4)
+  );
+
+  home.money += income;
+
+  fixture.played = true;
+  fixture.homeGoals = homeGoals;
+  fixture.awayGoals = awayGoals;
+  fixture.events = events;
+
+  const result = {
+    round: fixture.round,
+
+    homeName: home.name,
+    awayName: away.name,
+
+    homeGoals,
+    awayGoals,
+
+    events,
+    homeStats,
+    awayStats
+  };
+
+  league.lastResults.push(result);
+
+  return result;
 }
 
-app.use(express.json());
+function playRound(league) {
+  if (league.finished || league.round > 38) {
+    return;
+  }
+
+  const round = league.round;
+
+  const fixtures = league.fixtures.filter(fixture =>
+    fixture.round === round && !fixture.played
+  );
+
+  fixtures.forEach(fixture =>
+    simulateFixture(league, fixture)
+  );
+
+  if (round >= 38) {
+    league.finished = true;
+    league.round = 38;
+  } else {
+    league.round++;
+  }
+
+  league.nextKickoff = Date.now() + ROUND_MS;
+
+  persist();
+  broadcastState(league);
+
+  broadcast(league.id, {
+    type: 'round-finished',
+    round
+  });
+}
+
+function requireBody(req, ...keys) {
+  for (const key of keys) {
+    if (
+      req.body[key] === undefined ||
+      req.body[key] === null ||
+      req.body[key] === ''
+    ) {
+      throw new Error(`Falta el dato: ${key}`);
+    }
+  }
+}
+
+app.use(express.json({ limit: '100kb' }));
 app.use(express.static(__dirname));
 
 app.get('/api/config', (req, res) => {
-    res.json({
-        leagues: catalog.leagues.map(league => ({
-            id: league.id,
-            name: league.name
-        }))
-    });
+  res.json({
+    leagues: catalog.leagues.map(league => ({
+      id: league.id,
+      name: league.name,
+      clubs: league.clubs.length
+    }))
+  });
 });
 
-app.post('/api/new-game', (req, res) => {
-    try {
-        const game = makeGame(
-            String(req.body.username || 'Entrenador').slice(0, 18),
-            req.body.leagueId
-        );
+app.post('/api/join', (req, res) => {
+  try {
+    requireBody(req, 'managerId', 'username', 'leagueId');
 
-        res.json(game);
-    } catch (error) {
-        res.status(400).json({ error: error.message });
+    const managerId = String(req.body.managerId).slice(0, 80);
+    const username = String(req.body.username)
+      .trim()
+      .slice(0, 20) || 'Entrenador';
+
+    const league = ensureLeague(String(req.body.leagueId));
+
+    let team = league.teams.find(
+      item => item.ownerId === managerId
+    );
+
+    if (!team) {
+      const available = league.teams.filter(
+        item => !item.ownerId
+      );
+
+      if (!available.length) {
+        throw new Error(
+          'Esta liga ya tiene sus 20 clubes ocupados. Prueba otra competición.'
+        );
+      }
+
+      team = pick(available);
+
+      team.ownerId = managerId;
+      team.managerName = username;
+      team.isBot = false;
+    } else {
+      team.managerName = username;
     }
+
+    persist();
+
+    res.json(publicLeague(league, managerId));
+    broadcastState(league);
+
+  } catch (error) {
+    res.status(400).json({ error: error.message });
+  }
+});
+
+app.get('/api/state', (req, res) => {
+  try {
+    const league = getLeague(String(req.query.leagueId));
+
+    res.json(
+      publicLeague(league, String(req.query.managerId || ''))
+    );
+
+  } catch (error) {
+    res.status(404).json({ error: error.message });
+  }
 });
 
 app.post('/api/tactics', (req, res) => {
-    try {
-        const game = findGame(req.body.gameId);
-        const team = game.teams.find(
-            item => item.id === game.userClubId
-        );
+  try {
+    requireBody(req, 'leagueId', 'managerId');
 
-        if (Date.now() > game.nextKickoff - 30000) {
-            throw Error('La alineación está bloqueada por el inicio del partido');
-        }
+    const league = getLeague(req.body.leagueId);
+    const team = getOwnedTeam(league, req.body.managerId);
 
-        team.formation = req.body.formation;
-        team.mentality = req.body.mentality;
-        team.pressing = req.body.pressing;
-
-        persist();
-        res.json(publicState(game));
-    } catch (error) {
-        res.status(400).json({ error: error.message });
+    if (Date.now() > league.nextKickoff - 30000) {
+      throw new Error(
+        'Las tácticas están bloqueadas a 30 segundos del partido.'
+      );
     }
+
+    const formations = [
+      '4-3-3',
+      '4-4-2',
+      '4-2-3-1',
+      '3-5-2'
+    ];
+
+    if (!formations.includes(req.body.formation)) {
+      throw new Error('Formación no válida');
+    }
+
+    team.formation = req.body.formation;
+
+    team.mentality = [
+      'balanced',
+      'attack',
+      'defense'
+    ].includes(req.body.mentality)
+      ? req.body.mentality
+      : 'balanced';
+
+    team.pressing = [
+      'low',
+      'medium',
+      'high'
+    ].includes(req.body.pressing)
+      ? req.body.pressing
+      : 'medium';
+
+    if (Array.isArray(req.body.lineup)) {
+      const valid = req.body.lineup.filter(playerId =>
+        team.players.some(player => player.id === playerId)
+      );
+
+      team.lineup = [...new Set(valid)].slice(0, 11);
+    }
+
+    persist();
+    broadcastState(league);
+
+    res.json(publicLeague(league, req.body.managerId));
+
+  } catch (error) {
+    res.status(400).json({ error: error.message });
+  }
 });
 
 app.post('/api/scout', (req, res) => {
-    try {
-        const game = findGame(req.body.gameId);
+  try {
+    requireBody(req, 'leagueId', 'managerId');
 
-        game.scout = {
-            sentAt: Date.now(),
-            readyAt: Date.now() + 30 * 60 * 1000,
-            ready: false,
-            summary: null
-        };
+    const league = getLeague(req.body.leagueId);
 
-        persist();
-        res.json(publicState(game));
-    } catch (error) {
-        res.status(400).json({ error: error.message });
-    }
+    getOwnedTeam(league, req.body.managerId);
+
+    league.scoutJobs[req.body.managerId] = {
+      sentAt: Date.now(),
+      readyAt: Date.now() + SCOUT_MS,
+      ready: false,
+      summary: null
+    };
+
+    persist();
+
+    res.json(publicLeague(league, req.body.managerId));
+
+  } catch (error) {
+    res.status(400).json({ error: error.message });
+  }
 });
 
-app.post('/api/upgrade-stadium', (req, res) => {
-    try {
-        const game = findGame(req.body.gameId);
+app.post('/api/train', (req, res) => {
+  try {
+    requireBody(
+      req,
+      'leagueId',
+      'managerId',
+      'playerId',
+      'focus'
+    );
 
-        const team = game.teams.find(
-            item => item.id === game.userClubId
-        );
+    const league = getLeague(req.body.leagueId);
+    const team = getOwnedTeam(league, req.body.managerId);
 
-        if (team.money < 25000) {
-            throw Error('No tienes suficiente dinero');
-        }
+    const player = team.players.find(
+      item => item.id === req.body.playerId
+    );
 
-        team.money -= 25000;
-        team.stadiumLevel++;
-        team.capacity += 3000;
-
-        persist();
-        res.json(publicState(game));
-    } catch (error) {
-        res.status(400).json({ error: error.message });
+    if (!player) {
+      throw new Error('Jugador no encontrado');
     }
+
+    if (player.energy < 25) {
+      throw new Error(
+        'El jugador necesita descansar antes de entrenar.'
+      );
+    }
+
+    if (Date.now() > league.nextKickoff - 30000) {
+      throw new Error(
+        'No puedes entrenar justo antes del partido.'
+      );
+    }
+
+    const cost = 15000;
+
+    if (team.money < cost) {
+      throw new Error('No tienes suficiente presupuesto.');
+    }
+
+    const allowed = [
+      'shooting',
+      'passing',
+      'defending',
+      'fitness',
+      'speed',
+      'goalkeeping'
+    ];
+
+    if (!allowed.includes(String(req.body.focus))) {
+      throw new Error('Entrenamiento no válido');
+    }
+
+    team.money -= cost;
+
+    player.energy = clamp(
+      player.energy - 12,
+      0,
+      100
+    );
+
+    player.trainingFocus = String(req.body.focus);
+
+    if (Math.random() < 0.65) {
+      player.rating = clamp(player.rating + 1, 45, 99);
+    }
+
+    player.value = Math.round(player.value * 1.04);
+
+    persist();
+    broadcastState(league);
+
+    res.json(publicLeague(league, req.body.managerId));
+
+  } catch (error) {
+    res.status(400).json({ error: error.message });
+  }
+});
+
+app.post('/api/stadium', (req, res) => {
+  try {
+    requireBody(req, 'leagueId', 'managerId');
+
+    const league = getLeague(req.body.leagueId);
+    const team = getOwnedTeam(league, req.body.managerId);
+
+    const cost = 250000 * team.stadiumLevel;
+
+    if (team.money < cost) {
+      throw new Error('No tienes suficiente presupuesto.');
+    }
+
+    team.money -= cost;
+    team.stadiumLevel++;
+    team.capacity += 2500;
+    team.ticketPrice++;
+
+    persist();
+    broadcastState(league);
+
+    res.json(publicLeague(league, req.body.managerId));
+
+  } catch (error) {
+    res.status(400).json({ error: error.message });
+  }
+});
+
+app.post('/api/market/list', (req, res) => {
+  try {
+    requireBody(
+      req,
+      'leagueId',
+      'managerId',
+      'playerId',
+      'price'
+    );
+
+    const league = getLeague(req.body.leagueId);
+    const team = getOwnedTeam(league, req.body.managerId);
+
+    const player = team.players.find(
+      item => item.id === req.body.playerId
+    );
+
+    if (!player) {
+      throw new Error('Jugador no encontrado');
+    }
+
+    if (team.lineup.includes(player.id)) {
+      throw new Error(
+        'Saca al jugador del once antes de ponerlo en venta.'
+      );
+    }
+
+    const price = money(Number(req.body.price));
+
+    if (price < 10000) {
+      throw new Error('Precio mínimo: 10.000 €');
+    }
+
+    if (league.market.some(listing =>
+      listing.playerId === player.id && !listing.sold
+    )) {
+      throw new Error('Este jugador ya está en el mercado.');
+    }
+
+    league.market.push({
+      id: id(),
+
+      playerId: player.id,
+      playerName: player.name,
+      position: player.position,
+      rating: player.rating,
+      value: player.value,
+
+      price,
+
+      sellerId: team.id,
+      sellerName: team.name,
+
+      listedAt: Date.now(),
+      sold: false
+    });
+
+    player.listed = true;
+
+    persist();
+    broadcastState(league);
+
+    res.json(publicLeague(league, req.body.managerId));
+
+  } catch (error) {
+    res.status(400).json({ error: error.message });
+  }
+});
+
+app.post('/api/market/buy', (req, res) => {
+  try {
+    requireBody(
+      req,
+      'leagueId',
+      'managerId',
+      'listingId'
+    );
+
+    const league = getLeague(req.body.leagueId);
+    const buyer = getOwnedTeam(league, req.body.managerId);
+
+    const listing = league.market.find(item =>
+      item.id === req.body.listingId && !item.sold
+    );
+
+    if (!listing) {
+      throw new Error('El jugador ya no está disponible.');
+    }
+
+    if (listing.sellerId === buyer.id) {
+      throw new Error('No puedes comprar tu propio jugador.');
+    }
+
+    if (buyer.money < listing.price) {
+      throw new Error('No tienes suficiente presupuesto.');
+    }
+
+    const seller = league.teams.find(
+      team => team.id === listing.sellerId
+    );
+
+    const player = seller?.players.find(
+      item => item.id === listing.playerId
+    );
+
+    if (!seller || !player) {
+      throw new Error('No se encuentra el jugador.');
+    }
+
+    if (buyer.players.length >= 25) {
+      throw new Error('Tu plantilla ya tiene 25 jugadores.');
+    }
+
+    buyer.money -= listing.price;
+    seller.money += listing.price;
+
+    seller.players = seller.players.filter(
+      item => item.id !== player.id
+    );
+
+    seller.lineup = seller.lineup.filter(
+      playerId => playerId !== player.id
+    );
+
+    player.listed = false;
+
+    buyer.players.push(player);
+
+    listing.sold = true;
+    listing.buyerName = buyer.name;
+
+    league.transactions.push({
+      id: id(),
+      text: `${buyer.name} ficha a ${player.name} desde ${seller.name}`,
+      amount: listing.price,
+      at: Date.now()
+    });
+
+    persist();
+    broadcastState(league);
+
+    res.json(publicLeague(league, req.body.managerId));
+
+  } catch (error) {
+    res.status(400).json({ error: error.message });
+  }
 });
 
 app.get('/health', (req, res) => {
-    res.json({ ok: true });
+  res.json({
+    ok: true,
+    leagues: Object.keys(leagues).length
+  });
 });
 
 wss.on('connection', (ws, req) => {
-    const url = new URL(req.url, 'http://localhost');
-    const id = url.searchParams.get('game');
+  const url = new URL(req.url, 'http://localhost');
 
-    try {
-        const game = findGame(id);
+  const leagueId = url.searchParams.get('league');
+  const managerId = url.searchParams.get('manager');
 
-        ws.gameId = id;
+  try {
+    const league = getLeague(leagueId);
 
-        ws.send(JSON.stringify({
-            type: 'state',
-            state: publicState(game)
-        }));
-    } catch {
-        ws.close();
-    }
+    ws.leagueId = leagueId;
+    ws.managerId = managerId;
+
+    ws.send(JSON.stringify({
+      type: 'state',
+      state: publicLeague(league, managerId)
+    }));
+
+  } catch {
+    ws.close();
+  }
 });
 
 load();
 
 setInterval(() => {
-    for (const game of Object.values(games)) {
-        if (
-            game.round <= 38 &&
-            Date.now() >= game.nextKickoff
-        ) {
-            playRound(game);
-        }
+  let changed = false;
 
-        if (
-            game.scout &&
-            !game.scout.ready &&
-            Date.now() >= game.scout.readyAt
-        ) {
-            game.scout.ready = true;
-
-            game.scout.summary =
-                'El rival muestra patrones de juego equilibrados y tendencia a atacar por bandas.';
-
-            persist();
-
-            broadcast(game.gameId, {
-                type: 'state',
-                state: publicState(game)
-            });
-        }
+  for (const league of Object.values(leagues)) {
+    if (
+      !league.finished &&
+      Date.now() >= league.nextKickoff
+    ) {
+      playRound(league);
+      changed = true;
     }
-}, 1000);
+
+    for (const [managerId, job] of Object.entries(
+      league.scoutJobs || {}
+    )) {
+      if (!job.ready && Date.now() >= job.readyAt) {
+        job.ready = true;
+
+        job.summary =
+          'Informe orientativo: el rival mantiene una estructura equilibrada. ' +
+          'Observa especialmente las bandas y los espacios entre defensa y mediocampo.';
+
+        changed = true;
+      }
+    }
+
+    for (const team of league.teams) {
+      for (const player of team.players) {
+        if (
+          player.energy < 100 &&
+          Math.random() < 0.08
+        ) {
+          player.energy = clamp(
+            player.energy + 1,
+            0,
+            100
+          );
+        }
+      }
+    }
+  }
+
+  if (changed) {
+    persist();
+  }
+
+  for (const league of Object.values(leagues)) {
+    broadcastState(league);
+  }
+
+}, 15000);
 
 server.listen(PORT, () => {
-    console.log(`Football Manager Online escuchando en ${PORT}`);
+  console.log(
+    `Football Manager Online compartido escuchando en ${PORT}`
+  );
 });
