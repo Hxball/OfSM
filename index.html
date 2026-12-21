@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Football Manager Online</title>
+<style>
+:root{--bg:#0b1220;--panel:#131e30;--panel2:#1a2940;--text:#edf3fb;--muted:#9eb0c8;--green:#32c879;--line:#263750;--gold:#f2c66d}
+*{box-sizing:border-box}body{margin:0;background:linear-gradient(140deg,#08101c,#101d30);color:var(--text);font:15px system-ui,Arial}
+header{padding:18px 22px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+h1{font-size:20px;margin:0;letter-spacing:.08em}h2{font-size:18px;margin:0 0 12px}h3{font-size:15px;margin:0 0 8px}
+small,.muted{color:var(--muted)}main{max-width:1250px;margin:auto;padding:20px}
+.grid{display:grid;grid-template-columns:repeat(12,1fr);gap:14px}.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;min-width:0}
+.span12{grid-column:span 12}.span8{grid-column:span 8}.span6{grid-column:span 6}.span4{grid-column:span 4}
+button,select,input{font:inherit;border-radius:9px;border:1px solid var(--line);padding:10px 12px;background:#0d1828;color:var(--text)}
+button{cursor:pointer;background:var(--green);color:#062014;font-weight:700;border:0}button.secondary{background:var(--panel2);color:var(--text);border:1px solid var(--line)}
+button:disabled{opacity:.5;cursor:not-allowed}.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.spread{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.stat{font-size:25px;font-weight:800}.pill{font-size:12px;padding:4px 8px;border-radius:30px;background:#20334a;color:#cfe0f5}
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;padding:9px 7px;border-bottom:1px solid var(--line)}th{color:var(--muted);font-weight:600}
+.pitch{background:repeating-linear-gradient(90deg,#17633f 0,#17633f 10%,#1b7048 10%,#1b7048 20%);border:2px solid #8cc9a1;border-radius:12px;aspect-ratio:1.55;position:relative;overflow:hidden;padding:14px}
+.pitch:before{content:"";position:absolute;inset:8%;border:1px solid #b5e3c2;border-radius:3px}.pitch:after{content:"";position:absolute;left:50%;top:8%;bottom:8%;border-left:1px solid #b5e3c2}
+.playerdot{position:absolute;width:27px;height:27px;border-radius:50%;background:#f4f7fb;color:#10243a;display:grid;place-items:center;font-size:10px;font-weight:800;border:2px solid #f3d16b;z-index:2}
+.event{padding:8px 10px;border-left:3px solid var(--green);background:#0e1929;border-radius:6px;margin:7px 0;font-size:13px}
+.hidden{display:none}.notice{padding:10px;border-radius:9px;background:#2a2630;color:#ffe4ad;font-size:13px}
+@media(max-width:800px){.span8,.span6,.span4{grid-column:span 12}main{padding:12px}header{padding:14px}}
+</style>
+</head>
+<body>
+<header><h1>⚽ FOOTBALL MANAGER ONLINE</h1><div class="row"><span id="connection" class="pill">Conectando…</span><span id="userLabel" class="muted"></span></div></header>
+<main>
+<section id="setup" class="card">
+<h2>Crear partida</h2><p class="muted">Elige una competición. Recibirás un club aleatorio y los equipos restantes se completarán con entrenadores bot.</p>
+<div class="row"><label>Tu nombre <input id="username" maxlength="18" placeholder="Entrenador"></label>
+<label>Competición <select id="league"></select></label><button id="createBtn">Crear mi club</button></div>
+<p class="notice">Versión inicial: incluye el motor y datos de prueba. Las plantillas completas y actualizadas de futbolistas reales necesitan una fuente de datos/licencia; no se inventarán como si fueran oficiales.</p>
+</section>
+<div id="game" class="hidden">
+<div class="grid" style="margin-top:14px">
+<section class="card span8">
+<div class="spread"><div><small>TU CLUB</small><h2 id="clubName">—</h2><span id="leagueName" class="muted"></span></div><div style="text-align:right"><small>Presupuesto</small><div class="stat" id="money">—</div></div></div>
+<div class="row" style="margin:12px 0"><span class="pill" id="round">Jornada —</span><span class="pill" id="countdown">Próxima jornada: —</span><span class="pill" id="record">—</span></div>
+<div class="spread"><h3>Tu alineación</h3><button class="secondary" id="saveLineup">Guardar alineación</button></div>
+<div class="pitch" id="pitch"></div>
+<div class="row" style="margin-top:10px"><label>Formación <select id="formation"><option>4-3-3</option><option>4-4-2</option><option>4-2-3-1</option><option>3-5-2</option></select></label>
+<label>Estilo <select id="mentality"><option value="balanced">Equilibrado</option><option value="attack">Ataque</option><option value="defense">Defensivo</option></select></label>
+<label>Presión <select id="pressing"><option value="medium">Media</option><option value="high">Alta</option><option value="low">Baja</option></select></label></div>
+</section>
+<section class="card span4">
+<h2>Próximo partido</h2><div id="nextMatch" class="muted">Todavía no hay calendario.</div>
+<hr style="border-color:var(--line);margin:16px 0">
+<h3>Analista rival</h3><p class="muted">Solicita un informe. Tarda 30 minutos reales.</p><button id="scoutBtn" class="secondary">Enviar analista</button><div id="scoutStatus" class="muted" style="margin-top:10px"></div>
+</section>
+<section class="card span6"><h2>Último partido</h2><div id="lastMatch" class="muted">Aún no has jugado.</div><div id="events"></div></section>
+<section class="card span6"><h2>Clasificación</h2><div style="overflow:auto"><table><thead><tr><th>#</th><th>Club</th><th>J</th><th>Pts</th></tr></thead><tbody id="table"></tbody></table></div></section>
+<section class="card span12"><div class="spread"><h2>Plantilla y estadísticas</h2><span class="muted">Pulsa un jugador para ver su ficha</span></div><div style="overflow:auto"><table><thead><tr><th>Jugador</th><th>Pos.</th><th>Media</th><th>Min.</th><th>Pases</th><th>Tiros</th><th>Regates</th><th>Valoración</th></tr></thead><tbody id="squad"></tbody></table></div><div id="playerDetail"></div></section>
+<section class="card span12"><h2>Instalaciones del club</h2><div class="row"><div><b>Estadio nivel <span id="stadiumLevel">1</span></b><div class="muted">Capacidad: <span id="capacity">8.000</span></div></div><button id="upgradeBtn" class="secondary">Mejorar estadio (25.000 €)</button><span class="muted" id="incomeInfo">Ingresos por partido según asistencia.</span></div></section>
+</div></div>
+</main>
+<script>
+let state=null, ws=null, tick=null;
+const $=id=>document.getElementById(id);
+async function api(path,opts={}){const r=await fetch(path,{headers:{'Content-Type':'application/json'},...opts});const d=await r.json();if(!r.ok)throw Error(d.error||'Error');return d}
+function money(n){return new Intl.NumberFormat('es-ES',{style:'currency',currency:'EUR',maximumFractionDigits:0}).format(n)}
+async function init(){try{const d=await api('/api/config');$('league').innerHTML=d.leagues.map(l=>`<option value="${l.id}">${l.name}</option>`).join('');$('connection').textContent='Servidor conectado';}catch(e){$('connection').textContent='Sin conexión';}}
+$('createBtn').onclick=async()=>{try{state=await api('/api/new-game',{method:'POST',body:JSON.stringify({username:$('username').value||'Entrenador',leagueId:$('league').value})});$('setup').classList.add('hidden');$('game').classList.remove('hidden');$('userLabel').textContent=state.username;connect();render();}catch(e){alert(e.message)}};
+function connect(){if(ws)ws.close();const proto=location.protocol==='https:'?'wss':'ws';ws=new WebSocket(`${proto}://${location.host}/ws?game=${state.gameId}`);ws.onopen=()=>$('connection').textContent='Online';ws.onclose=()=>$('connection').textContent='Reconectando…';ws.onmessage=e=>{const m=JSON.parse(e.data);if(m.type==='state'){state=m.state;render()}if(m.type==='match-event'){addEvent(m.event)}}}
+function render(){if(!state)return;$('clubName').textContent=state.userClub.name;$('leagueName').textContent=state.leagueName;$('money').textContent=money(state.userClub.money);$('round').textContent=`Jornada ${state.round}/38`;$('record').textContent=`${state.userClub.points} puntos`;$('stadiumLevel').textContent=state.userClub.stadiumLevel;$('capacity').textContent=state.userClub.capacity.toLocaleString('es-ES');$('countdown').textContent='Próxima jornada: '+new Date(state.nextKickoff).toLocaleTimeString('es-ES');
+const next=state.fixtures.find(x=>x.round===state.round&&!x.played);$('nextMatch').innerHTML=next?`<b>${next.homeName} ${next.homeId===state.userClub.id?'(TÚ)':''}</b><br>vs<br><b>${next.awayName} ${next.awayId===state.userClub.id?'(TÚ)':''}</b>`:'Calendario completado';
+$('table').innerHTML=[...state.teams].sort((a,b)=>b.points-a.points||b.goalDiff-a.goalDiff).map((t,i)=>`<tr><td>${i+1}</td><td>${t.name}${t.id===state.userClub.id?' ★':''}</td><td>${t.played}</td><td><b>${t.points}</b></td></tr>`).join('');
+$('squad').innerHTML=state.userClub.players.map(p=>`<tr data-id="${p.id}" class="playerrow"><td>${p.name}</td><td>${p.position}</td><td>${p.rating}</td><td>${p.lastStats?.minutes??'—'}</td><td>${p.lastStats?.passesCompleted??'—'}/${p.lastStats?.passesAttempted??'—'}</td><td>${p.lastStats?.shots??'—'}</td><td>${p.lastStats?.dribblesCompleted??'—'}</td><td>${p.lastStats?.score?.toFixed(1)??'—'}</td></tr>`).join('');
+document.querySelectorAll('.playerrow').forEach(tr=>tr.onclick=()=>showPlayer(tr.dataset.id));
+$('pitch').innerHTML=state.userClub.players.slice(0,11).map((p,i)=>{let x=[50,18,38,62,82,30,50,70,25,50,75][i],y=[90,70,72,72,70,48,50,48,25,20,25][i];return `<div class="playerdot" style="left:${x}%;top:${y}%">${p.position.slice(0,1)}</div>`}).join('');
+if(state.lastMatch){$('lastMatch').innerHTML=`<h3>${state.lastMatch.homeName} ${state.lastMatch.homeGoals} - ${state.lastMatch.awayGoals} ${state.lastMatch.awayName}</h3><small>Jornada ${state.lastMatch.round} · Ingresos: ${money(state.lastMatch.income||0)}</small>`;$('events').innerHTML=(state.lastMatch.events||[]).slice(-8).map(e=>`<div class="event">${e.minute}' ${e.text}</div>`).join('')}
+$('scoutStatus').textContent=state.scout?.ready?`Informe listo: ${state.scout.summary}`:state.scout?`Analizando… ${Math.max(0,Math.ceil((state.scout.readyAt-Date.now())/60000))} min restantes`:'Sin informe activo';
+}
+function showPlayer(id){let p=state.userClub.players.find(x=>x.id===id);if(!p)return;let s=p.lastStats||{};$('playerDetail').innerHTML=`<div class="card" style="margin-top:12px"><h3>${p.name} · ${p.position}</h3><div class="row"><span>Valoración: <b>${s.score?.toFixed(1)??'—'}</b></span><span>Minutos: ${s.minutes??'—'}</span><span>Pases: ${s.passesCompleted??0}/${s.passesAttempted??0}</span><span>Tiros: ${s.shots??0}</span><span>Amarillas: ${s.yellowCards??0}</span><span>Rojas: ${s.redCards??0}</span><span>Faltas: ${s.fouls??0}</span><span>Regates: ${s.dribblesCompleted??0}</span><span>Intercepciones: ${s.interceptions??0}</span><span>Jugadas participadas: ${s.involvements??0}</span></div><p class="muted">Mapa de calor: las coordenadas se registran en el motor de partido. La visualización detallada se añadirá en la siguiente iteración.</p></div>`}
+function addEvent(e){$('events').innerHTML=`<div class="event">${e.minute}' ${e.text}</div>`+$('events').innerHTML}
+$('saveLineup').onclick=async()=>{try{state=await api('/api/tactics',{method:'POST',body:JSON.stringify({gameId:state.gameId,formation:$('formation').value,mentality:$('mentality').value,pressing:$('pressing').value})});render();alert('Táctica guardada')}catch(e){alert(e.message)}};
+$('scoutBtn').onclick=async()=>{try{state=await api('/api/scout',{method:'POST',body:JSON.stringify({gameId:state.gameId})});render()}catch(e){alert(e.message)}};
+$('upgradeBtn').onclick=async()=>{try{state=await api('/api/upgrade-stadium',{method:'POST',body:JSON.stringify({gameId:state.gameId})});render()}catch(e){alert(e.message)}};
+setInterval(()=>{if(state){$('countdown').textContent='Próxima jornada: '+new Date(state.nextKickoff).toLocaleTimeString('es-ES');$('scoutStatus').textContent=state.scout?.ready?`Informe listo: ${state.scout.summary}`:state.scout?`Analizando… ${Math.max(0,Math.ceil((state.scout.readyAt-Date.now())/60000))} min restantes`:'Sin informe activo'}},1000);
+init();
+</script>
+</body></html>
